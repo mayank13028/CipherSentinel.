@@ -4,7 +4,7 @@ Early ransomware detection and containment research prototype. The goal is to me
 
 ## Current state
 
-This first backend slice provides a portable file-event schema, three baseline detectors, and deterministic JSONL trace replay. **It does not yet collect live OS events or suspend processes.** Trace replay is a development aid; generated traces are not evidence of real-world effectiveness.
+The backend provides a portable file-event schema, three baseline detectors, deterministic JSONL replay, and a live disposable-folder demo. The demo child emits its own attributed file events and is terminated on an alert. **It does not yet collect independent OS events or suspend arbitrary processes.** The demo uses harmless marker overwrites of freshly created dummy files rather than encryption. Generated traces and this instrumented demo are development aids, not evidence of real-world effectiveness.
 
 The sequence baseline can false alarm on legitimate bulk editing (for example, resizing photos in place). The test suite records this failure deliberately; real benign workloads must be part of evaluation.
 
@@ -15,6 +15,8 @@ Python 3.10+ is sufficient; there are no runtime dependencies.
 ```powershell
 $env:PYTHONPATH = "src"
 python -m ciphersentinel.cli replay examples/slow-drip.jsonl
+python -m ciphersentinel.cli demo --mode slow --detector sequence
+python -m ciphersentinel.cli demo --mode benign --detector sequence
 python -m unittest discover -s tests -v
 ```
 
@@ -22,8 +24,8 @@ Each JSONL record contains `time_ms`, `process_id`, `operation` (`read`, `write`
 
 ## Planned backend milestones
 
-1. Choose one OS and add a live collector that can attribute file events to processes. On Windows, ETW file I/O events expose operation metadata, not write payloads; content entropy requires a separate method and performance assessment.
-2. Add a confined test-folder harness and a containment adapter that can suspend only explicitly launched test processes.
+1. Add independent Windows ETW file I/O collection, correlating process, file object and path, then compare its events with the instrumented demo stream. ETW exposes operation metadata, not write payloads; content entropy requires a separate method and performance assessment.
+2. Add a containment adapter that can suspend only explicitly launched test processes. The current demo terminates its owned child process.
 3. Collect benign workloads and independently written, held-out attack styles. Freeze evaluation traces before tuning.
 4. Train and evaluate a temporal model against rate, canary, and sequence baselines, then publish per-style files-damaged, detection latency, and false-positive results.
 
