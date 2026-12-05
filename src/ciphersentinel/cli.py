@@ -42,6 +42,9 @@ def main() -> None:
     evaluate = sub.add_parser("model-evaluate", help="compare model and baselines on test split")
     evaluate.add_argument("manifest", type=Path)
     evaluate.add_argument("checkpoint", type=Path)
+    capture = sub.add_parser("record-stream", help="save one process's ETW events to a trace")
+    capture.add_argument("output", type=Path)
+    capture.add_argument("--pid", type=int, required=True)
     args = parser.parse_args()
     if args.command == "replay":
         records = load_trace(args.trace)
@@ -110,6 +113,9 @@ def main() -> None:
     elif args.command == "model-evaluate":
         from .evaluation import evaluate_test_split
         print(json.dumps(evaluate_test_split(args.manifest, args.checkpoint), indent=2))
+    elif args.command == "record-stream":
+        from .capture import record_stream
+        print(json.dumps(record_stream(sys.stdin, args.output, args.pid), indent=2))
 
 
 if __name__ == "__main__":

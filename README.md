@@ -76,3 +76,14 @@ python -m ciphersentinel.cli model-evaluate data/manifest.json data/gru.pt
 ```
 
 Training fits a small GRU on rolling event windows from the training split and selects a checkpoint using validation loss. It does not read test traces. Evaluation loads that checkpoint once and compares it with rate, sequence and configured canary baselines on the test split. The report includes files damaged before alert, misses, latency and false alarms per scenario. A score from the synthetic example must not be presented as final effectiveness evidence. Only load checkpoints created by the team; the loader uses PyTorch's restricted `weights_only` mode.
+
+## Capturing team traces
+
+`record-stream` saves one selected process's ETW event metadata under a new filename. It refuses to overwrite an existing trace. Captures contain paths and process IDs, so keep them in ignored `data/` and review them before sharing. The recorder does **not** infer which writes damaged a file; attack ground truth must be supplied separately by the controlled test harness.
+
+```powershell
+$env:PYTHONPATH = "src"
+./collector.exe C:\path\to\team-owned-folder | python -m ciphersentinel.cli record-stream data/benign-backup.jsonl --pid 1234
+```
+
+Replace `1234` with the target workload process ID. Stop the collector with Ctrl+C after the workload ends. This workflow depends on live ETW collection, which remains unverified here.
