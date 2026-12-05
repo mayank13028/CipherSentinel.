@@ -4,7 +4,7 @@ Early ransomware detection and containment research prototype. The goal is to me
 
 ## Current state
 
-The backend provides a portable file-event schema, three baseline detectors, deterministic JSONL replay, and a live disposable-folder demo. The demo child emits its own attributed file events and is terminated on an alert. **It does not yet collect independent OS events or suspend arbitrary processes.** The demo uses harmless marker overwrites of freshly created dummy files rather than encryption. Generated traces and this instrumented demo are development aids, not evidence of real-world effectiveness.
+The backend provides a portable file-event schema, three baseline detectors, deterministic JSONL replay, a live disposable-folder demo, and an independent Windows folder observer. The demo child emits its own attributed file events and is terminated on an alert. The folder observer sees actual filesystem changes, but Windows directory notifications provide **no process ID or read events**; it emits `process_id=0` and is for telemetry validation only. It must not drive process containment. Independent per-process ETW collection is still required. The demo uses harmless marker overwrites of freshly created dummy files rather than encryption. Generated traces and this instrumented demo are development aids, not evidence of real-world effectiveness.
 
 The sequence baseline can false alarm on legitimate bulk editing (for example, resizing photos in place). The test suite records this failure deliberately; real benign workloads must be part of evaluation.
 
@@ -17,6 +17,7 @@ $env:PYTHONPATH = "src"
 python -m ciphersentinel.cli replay examples/slow-drip.jsonl
 python -m ciphersentinel.cli demo --mode slow --detector sequence
 python -m ciphersentinel.cli demo --mode benign --detector sequence
+python -m ciphersentinel.cli watch . --seconds 10
 python -m unittest discover -s tests -v
 ```
 

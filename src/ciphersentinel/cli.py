@@ -2,11 +2,13 @@
 
 import argparse
 import json
+import time
 from pathlib import Path
 
 from .benchmark import load_trace, run_benchmark
 from .detectors import CanaryDetector, RateDetector, ReadWriteSequenceDetector
 from .demo import run_demo
+from .windows_folder_watch import WindowsFolderWatch
 
 
 def main() -> None:
@@ -18,6 +20,9 @@ def main() -> None:
     demo = sub.add_parser("demo", help="run a disposable live workload")
     demo.add_argument("--mode", choices=("fast", "slow", "benign"), default="slow")
     demo.add_argument("--detector", choices=("rate", "canary", "sequence"), default="sequence")
+    watch = sub.add_parser("watch", help="observe Windows folder changes without PID attribution")
+    watch.add_argument("folder", type=Path)
+    watch.add_argument("--seconds", type=float, default=10)
     args = parser.parse_args()
     if args.command == "replay":
         records = load_trace(args.trace)
@@ -50,6 +55,19 @@ def main() -> None:
             "reason": result.alert.reason if result.alert else None,
             "files_damaged_before_alert": result.files_damaged_before_alert,
         }, indent=2))
+    elif args.command == "watch":
+        if args.seconds <= 0:
+            parser.error("--seconds must be positive")
+        def show(event):
+            print(json.dumps({
+                "time_ms": event.time_ms,
+                "process_id": event.process_id,
+                "operation": event.operation.value,
+                "path": event.path,
+                "size_bytes": event.size_bytes,
+            }), flush=True)
+        with WindowsFolderWatch(args.folder, show):
+            time.sleep(args.seconds)
 
 
 if __name__ == "__main__":
