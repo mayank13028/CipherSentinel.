@@ -36,6 +36,12 @@ def main() -> None:
     dataset.add_argument("manifest", type=Path)
     dataset.add_argument("output", type=Path)
     dataset.add_argument("--window-ms", type=int, default=10_000)
+    train = sub.add_parser("model-train", help="train GRU on train/validation splits only")
+    train.add_argument("manifest", type=Path)
+    train.add_argument("checkpoint", type=Path)
+    evaluate = sub.add_parser("model-evaluate", help="compare model and baselines on test split")
+    evaluate.add_argument("manifest", type=Path)
+    evaluate.add_argument("checkpoint", type=Path)
     args = parser.parse_args()
     if args.command == "replay":
         records = load_trace(args.trace)
@@ -98,6 +104,12 @@ def main() -> None:
     elif args.command == "dataset-export":
         count = export_dataset(args.manifest, args.output, args.window_ms)
         print(json.dumps({"rows_written": count, "output": str(args.output)}))
+    elif args.command == "model-train":
+        from .temporal_model import train_model
+        print(json.dumps(train_model(args.manifest, args.checkpoint), indent=2))
+    elif args.command == "model-evaluate":
+        from .evaluation import evaluate_test_split
+        print(json.dumps(evaluate_test_split(args.manifest, args.checkpoint), indent=2))
 
 
 if __name__ == "__main__":

@@ -36,6 +36,7 @@ class Scenario:
     trace_path: Path
     process_id: int
     attack_start_ms: int | None
+    canary_paths: tuple[str, ...]
 
 
 def load_manifest(path: Path) -> list[Scenario]:
@@ -59,6 +60,7 @@ def load_manifest(path: Path) -> list[Scenario]:
             relative_trace = Path(item["trace"])
             process_id = item["process_id"]
             attack_start_ms = item.get("attack_start_ms")
+            canary_paths = item.get("canary_paths", [])
         except (KeyError, TypeError) as exc:
             raise ValueError(f"scenario {index} is missing a required field") from exc
         if not isinstance(scenario_id, str) or not scenario_id.strip() or scenario_id in ids:
@@ -75,6 +77,10 @@ def load_manifest(path: Path) -> list[Scenario]:
             raise ValueError(f"scenario {scenario_id}: attack_start_ms is required")
         if kind == "benign" and attack_start_ms is not None:
             raise ValueError(f"scenario {scenario_id}: benign scenario cannot have attack_start_ms")
+        if not isinstance(canary_paths, list) or any(
+            not isinstance(value, str) or not value for value in canary_paths
+        ):
+            raise ValueError(f"scenario {scenario_id}: canary_paths must be a string list")
         if relative_trace.is_absolute():
             raise ValueError(f"scenario {scenario_id}: trace path must be relative")
         trace_path = (base / relative_trace).resolve(strict=True)
@@ -87,7 +93,8 @@ def load_manifest(path: Path) -> list[Scenario]:
         style_splits[style_key] = split
         ids.add(scenario_id)
         scenarios.append(Scenario(
-            scenario_id, split, kind, style, source, trace_path, process_id, attack_start_ms
+            scenario_id, split, kind, style, source, trace_path, process_id,
+            attack_start_ms, tuple(canary_paths),
         ))
     if not scenarios:
         raise ValueError("manifest must contain at least one scenario")

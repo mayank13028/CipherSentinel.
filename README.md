@@ -2,6 +2,8 @@
 
 Early ransomware detection and containment research prototype. The goal is to measure **files damaged before an alert** and **false alarms on benign work**, comparing learned detection with transparent baselines on attack styles held out from training.
 
+See [backend architecture](docs/architecture.md) for the data flow, split boundary, and current limits.
+
 ## Current state
 
 The backend provides a portable file-event schema, three baseline detectors, rolling per-process features, deterministic JSONL replay, a live disposable-folder demo, an independent Windows folder observer, and an experimental ETW collector. The demo child emits its own attributed file events and is terminated on an alert by default. An experimental `--containment suspend` option uses the exact process handle of the demo child; it never accepts an arbitrary PID. The folder observer sees actual filesystem changes, but Windows directory notifications provide **no process ID or read events**; it emits `process_id=0` and is for telemetry validation only. It must not drive process containment. The native ETW collector compiles on Windows and streams process-attributed JSONL to Python, but a live trace has **not been verified** in this environment because Windows Application Control blocks the locally compiled executable. The stream command alerts only; it never suspends a process. The demo uses harmless marker overwrites of freshly created dummy files rather than encryption. Generated traces and this instrumented demo are development aids, not evidence of real-world effectiveness.
@@ -60,6 +62,17 @@ The collector subscribes to `Microsoft-Windows-Kernel-File`, maps file objects t
 
 ## Dataset manifest
 
-`dataset-export` reads a JSON manifest with one entry per scenario and writes labelled feature windows. Each entry requires `id`, `split` (`train`, `validation`, `test`), `kind` (`attack` or `benign`), `style`, `source` (`synthetic` or `team-collected`), `trace`, and `process_id`. Attack entries also require `attack_start_ms`; windows before that time are labelled benign. The exporter refuses to place the same `(kind, style)` in different splits and excludes process IDs, paths, timestamps and damage labels from the model feature vector. This reduces obvious leakage, but it does not establish that the scenarios were independently collected.
+`dataset-export` reads a JSON manifest with one entry per scenario and writes labelled feature windows. Each entry requires `id`, `split` (`train`, `validation`, `test`), `kind` (`attack` or `benign`), `style`, `source` (`synthetic` or `team-collected`), `trace`, and `process_id`. Attack entries also require `attack_start_ms`; windows before that time are labelled benign. `canary_paths` is optional; the canary baseline is reported as not configured when it is absent. The exporter refuses to place the same `(kind, style)` in different splits and excludes process IDs, paths, timestamps and damage labels from the model feature vector. This reduces obvious leakage, but it does not establish that the scenarios were independently collected.
 
 `examples/manifest.json` and its trace are synthetic development examples. They are **not** a valid final test set. A teammate who does not tune the detector should author and freeze final test styles and collect benign work separately. Keep captured data under ignored `data/` until it has been reviewed for private paths or content before publishing.
+
+## Temporal model
+
+The optional ML commands require Python 3.11+ and PyTorch. Install them with `python -m pip install -e ".[ml]"` from the repository root. A real manifest needs train, validation and test scenarios; the supplied synthetic example has only a test scenario and cannot train a model.
+
+```powershell
+python -m ciphersentinel.cli model-train data/manifest.json data/gru.pt
+python -m ciphersentinel.cli model-evaluate data/manifest.json data/gru.pt
+```
+
+Training fits a small GRU on rolling event windows from the training split and selects a checkpoint using validation loss. It does not read test traces. Evaluation loads that checkpoint once and compares it with rate, sequence and configured canary baselines on the test split. The report includes files damaged before alert, misses, latency and false alarms per scenario. A score from the synthetic example must not be presented as final effectiveness evidence. Only load checkpoints created by the team; the loader uses PyTorch's restricted `weights_only` mode.
