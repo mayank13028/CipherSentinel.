@@ -1,0 +1,10 @@
+{"time_ms":0,"process_id":42,"operation":"read","path":"demo/a.txt"}
+{"time_ms":100,"process_id":42,"operation":"write","path":"demo/a.txt","size_bytes":128,"damaged":true}
+{"time_ms":2000,"process_id":42,"operation":"read","path":"demo/b.txt"}
+{"time_ms":2100,"process_id":42,"operation":"write","path":"demo/b.txt","size_bytes":128,"damaged":true}
+{"time_ms":4000,"process_id":42,"operation":"read","path":"demo/c.txt"}
+{"time_ms":4100,"process_id":42,"operation":"write","path":"demo/c.txt","size_bytes":128,"damaged":true}
+{"time_ms":6000,"process_id":42,"operation":"read","path":"demo/d.txt"}
+{"time_ms":6100,"process_id":42,"operation":"write","path":"demo/d.txt","size_bytes":128,"damaged":true}
+{"time_ms":8000,"process_id":42,"operation":"read","path":"demo/e.txt"}
+{"time_ms":8100,"process_id":42,"operation":"write","path":"demo/e.txt","size_bytes":128,"damaged":true}
