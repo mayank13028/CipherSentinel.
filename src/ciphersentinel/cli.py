@@ -11,6 +11,7 @@ from .detectors import CanaryDetector, RateDetector, ReadWriteSequenceDetector
 from .demo import run_demo
 from .windows_folder_watch import WindowsFolderWatch
 from .stream import detect_stream, parse_stream
+from .features import RollingFeatureExtractor
 
 
 def main() -> None:
@@ -22,11 +23,14 @@ def main() -> None:
     demo = sub.add_parser("demo", help="run a disposable live workload")
     demo.add_argument("--mode", choices=("fast", "slow", "benign"), default="slow")
     demo.add_argument("--detector", choices=("rate", "canary", "sequence"), default="sequence")
+    demo.add_argument("--containment", choices=("terminate", "suspend"), default="terminate")
     watch = sub.add_parser("watch", help="observe Windows folder changes without PID attribution")
     watch.add_argument("folder", type=Path)
     watch.add_argument("--seconds", type=float, default=10)
     stream = sub.add_parser("detect-stream", help="read ETW JSONL from standard input; alert only")
     stream.add_argument("--detector", choices=("rate", "sequence"), default="sequence")
+    features = sub.add_parser("features-stream", help="emit rolling features from ETW JSONL")
+    features.add_argument("--window-ms", type=int, default=10_000)
     args = parser.parse_args()
     if args.command == "replay":
         records = load_trace(args.trace)
@@ -51,13 +55,14 @@ def main() -> None:
             "canary": CanaryDetector({"sample-0.txt"}),
             "sequence": ReadWriteSequenceDetector(),
         }
-        result = run_demo(args.mode, detectors[args.detector])
+        result = run_demo(args.mode, detectors[args.detector], args.containment)
         print(json.dumps({
             "mode": args.mode,
             "detector": args.detector,
             "alert_time_ms": result.alert.time_ms if result.alert else None,
             "reason": result.alert.reason if result.alert else None,
             "files_damaged_before_alert": result.files_damaged_before_alert,
+            "containment": args.containment if result.alert else None,
         }, indent=2))
     elif args.command == "watch":
         if args.seconds <= 0:
@@ -80,6 +85,11 @@ def main() -> None:
                 "process_id": alert.process_id,
                 "reason": alert.reason,
             }), flush=True)
+    elif args.command == "features-stream":
+        extractor = RollingFeatureExtractor(args.window_ms)
+        for event in parse_stream(sys.stdin):
+            if event.process_id != 0:
+                print(json.dumps(extractor.observe(event).as_dict()), flush=True)
 
 
 if __name__ == "__main__":

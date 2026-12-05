@@ -4,7 +4,7 @@ Early ransomware detection and containment research prototype. The goal is to me
 
 ## Current state
 
-The backend provides a portable file-event schema, three baseline detectors, deterministic JSONL replay, a live disposable-folder demo, an independent Windows folder observer, and an experimental ETW collector. The demo child emits its own attributed file events and is terminated on an alert. The folder observer sees actual filesystem changes, but Windows directory notifications provide **no process ID or read events**; it emits `process_id=0` and is for telemetry validation only. It must not drive process containment. The native ETW collector compiles on Windows and streams process-attributed JSONL to Python, but a live trace has **not been verified** in this environment because Windows Application Control blocks the locally compiled executable. The stream command alerts only; it never suspends a process. The demo uses harmless marker overwrites of freshly created dummy files rather than encryption. Generated traces and this instrumented demo are development aids, not evidence of real-world effectiveness.
+The backend provides a portable file-event schema, three baseline detectors, rolling per-process features, deterministic JSONL replay, a live disposable-folder demo, an independent Windows folder observer, and an experimental ETW collector. The demo child emits its own attributed file events and is terminated on an alert by default. An experimental `--containment suspend` option uses the exact process handle of the demo child; it never accepts an arbitrary PID. The folder observer sees actual filesystem changes, but Windows directory notifications provide **no process ID or read events**; it emits `process_id=0` and is for telemetry validation only. It must not drive process containment. The native ETW collector compiles on Windows and streams process-attributed JSONL to Python, but a live trace has **not been verified** in this environment because Windows Application Control blocks the locally compiled executable. The stream command alerts only; it never suspends a process. The demo uses harmless marker overwrites of freshly created dummy files rather than encryption. Generated traces and this instrumented demo are development aids, not evidence of real-world effectiveness.
 
 The sequence baseline can false alarm on legitimate bulk editing (for example, resizing photos in place). The test suite records this failure deliberately; real benign workloads must be part of evaluation.
 
@@ -17,8 +17,10 @@ $env:PYTHONPATH = "src"
 python -m ciphersentinel.cli replay examples/slow-drip.jsonl
 python -m ciphersentinel.cli demo --mode slow --detector sequence
 python -m ciphersentinel.cli demo --mode benign --detector sequence
+python -m ciphersentinel.cli demo --mode slow --detector sequence --containment suspend
 python -m ciphersentinel.cli watch . --seconds 10
 Get-Content examples/slow-drip.jsonl | python -m ciphersentinel.cli detect-stream
+Get-Content examples/slow-drip.jsonl | python -m ciphersentinel.cli features-stream --window-ms 10000
 python -m unittest discover -s tests -v
 ```
 
@@ -27,7 +29,7 @@ Each JSONL record contains `time_ms`, `process_id`, `operation` (`read`, `write`
 ## Planned backend milestones
 
 1. Validate the ETW collector in an elevated Windows development terminal and compare its events with the instrumented demo stream. ETW exposes operation metadata, not write payloads; content entropy requires a separate method and performance assessment.
-2. Add a containment adapter that can suspend only explicitly launched test processes. The current demo terminates its owned child process.
+2. Validate the owned-child suspension option. It uses the Windows `NtSuspendProcess` entry point and remains experimental. ETW stream alerts are not connected to process suspension.
 3. Collect benign workloads and independently written, held-out attack styles. Freeze evaluation traces before tuning.
 4. Train and evaluate a temporal model against rate, canary, and sequence baselines, then publish per-style files-damaged, detection latency, and false-positive results.
 
@@ -49,3 +51,7 @@ $env:PYTHONPATH = "src"
 ```
 
 The collector subscribes to `Microsoft-Windows-Kernel-File`, maps file objects to paths, and filters events to the chosen folder. Events whose paths cannot be resolved are omitted. It does not capture write contents. The running ETW session is named for the collector process and stops on Ctrl+C. **This integration still needs a live validation run; compile success alone is not a detection result.**
+
+## Feature stream
+
+`features-stream` accepts the same JSONL event schema as `detect-stream`. For each attributed event it emits a rolling feature window with operation counts, unique file and directory counts, byte counts, read-then-write file count, and operations per second. Unknown-owner events are omitted. These features use event metadata only; there is no file-content or entropy feature. They provide a stable input layer for a future learned model, which must be evaluated against the existing baselines on independently held-out workloads.
