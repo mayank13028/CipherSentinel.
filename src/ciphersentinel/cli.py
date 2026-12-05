@@ -12,6 +12,7 @@ from .demo import run_demo
 from .windows_folder_watch import WindowsFolderWatch
 from .stream import detect_stream, parse_stream
 from .features import RollingFeatureExtractor
+from .dataset import export_dataset
 
 
 def main() -> None:
@@ -31,6 +32,10 @@ def main() -> None:
     stream.add_argument("--detector", choices=("rate", "sequence"), default="sequence")
     features = sub.add_parser("features-stream", help="emit rolling features from ETW JSONL")
     features.add_argument("--window-ms", type=int, default=10_000)
+    dataset = sub.add_parser("dataset-export", help="export labelled feature windows from a manifest")
+    dataset.add_argument("manifest", type=Path)
+    dataset.add_argument("output", type=Path)
+    dataset.add_argument("--window-ms", type=int, default=10_000)
     args = parser.parse_args()
     if args.command == "replay":
         records = load_trace(args.trace)
@@ -90,6 +95,9 @@ def main() -> None:
         for event in parse_stream(sys.stdin):
             if event.process_id != 0:
                 print(json.dumps(extractor.observe(event).as_dict()), flush=True)
+    elif args.command == "dataset-export":
+        count = export_dataset(args.manifest, args.output, args.window_ms)
+        print(json.dumps({"rows_written": count, "output": str(args.output)}))
 
 
 if __name__ == "__main__":

@@ -21,6 +21,8 @@ python -m ciphersentinel.cli demo --mode slow --detector sequence --containment 
 python -m ciphersentinel.cli watch . --seconds 10
 Get-Content examples/slow-drip.jsonl | python -m ciphersentinel.cli detect-stream
 Get-Content examples/slow-drip.jsonl | python -m ciphersentinel.cli features-stream --window-ms 10000
+New-Item -ItemType Directory -Force data | Out-Null
+python -m ciphersentinel.cli dataset-export examples/manifest.json data/features.jsonl
 python -m unittest discover -s tests -v
 ```
 
@@ -55,3 +57,9 @@ The collector subscribes to `Microsoft-Windows-Kernel-File`, maps file objects t
 ## Feature stream
 
 `features-stream` accepts the same JSONL event schema as `detect-stream`. For each attributed event it emits a rolling feature window with operation counts, unique file and directory counts, byte counts, read-then-write file count, and operations per second. Unknown-owner events are omitted. These features use event metadata only; there is no file-content or entropy feature. They provide a stable input layer for a future learned model, which must be evaluated against the existing baselines on independently held-out workloads.
+
+## Dataset manifest
+
+`dataset-export` reads a JSON manifest with one entry per scenario and writes labelled feature windows. Each entry requires `id`, `split` (`train`, `validation`, `test`), `kind` (`attack` or `benign`), `style`, `source` (`synthetic` or `team-collected`), `trace`, and `process_id`. Attack entries also require `attack_start_ms`; windows before that time are labelled benign. The exporter refuses to place the same `(kind, style)` in different splits and excludes process IDs, paths, timestamps and damage labels from the model feature vector. This reduces obvious leakage, but it does not establish that the scenarios were independently collected.
+
+`examples/manifest.json` and its trace are synthetic development examples. They are **not** a valid final test set. A teammate who does not tune the detector should author and freeze final test styles and collect benign work separately. Keep captured data under ignored `data/` until it has been reviewed for private paths or content before publishing.

@@ -1,0 +1,14 @@
+{
+  "scenarios": [
+    {
+      "id": "slow-drip-development-example",
+      "split": "test",
+      "kind": "attack",
+      "style": "slow-drip",
+      "source": "synthetic",
+      "trace": "slow-drip.jsonl",
+      "process_id": 42,
+      "attack_start_ms": 0
+    }
+  ]
+}
