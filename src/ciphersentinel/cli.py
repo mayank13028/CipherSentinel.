@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import sys
 import time
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from .benchmark import load_trace, run_benchmark
 from .detectors import CanaryDetector, RateDetector, ReadWriteSequenceDetector
 from .demo import run_demo
 from .windows_folder_watch import WindowsFolderWatch
+from .stream import detect_stream, parse_stream
 
 
 def main() -> None:
@@ -23,6 +25,8 @@ def main() -> None:
     watch = sub.add_parser("watch", help="observe Windows folder changes without PID attribution")
     watch.add_argument("folder", type=Path)
     watch.add_argument("--seconds", type=float, default=10)
+    stream = sub.add_parser("detect-stream", help="read ETW JSONL from standard input; alert only")
+    stream.add_argument("--detector", choices=("rate", "sequence"), default="sequence")
     args = parser.parse_args()
     if args.command == "replay":
         records = load_trace(args.trace)
@@ -68,6 +72,14 @@ def main() -> None:
             }), flush=True)
         with WindowsFolderWatch(args.folder, show):
             time.sleep(args.seconds)
+    elif args.command == "detect-stream":
+        detector = RateDetector() if args.detector == "rate" else ReadWriteSequenceDetector()
+        for alert in detect_stream(parse_stream(sys.stdin), detector):
+            print(json.dumps({
+                "time_ms": alert.time_ms,
+                "process_id": alert.process_id,
+                "reason": alert.reason,
+            }), flush=True)
 
 
 if __name__ == "__main__":
